@@ -1,0 +1,34 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: synapse
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/migrations/001_initial_schema.sql:/docker-entrypoint-initdb.d/001_initial_schema.sql:ro
+
+  # Optional: start with `docker compose --profile cache up -d`
+  # When omitted, the app uses its built-in in-memory TTL cache automatically.
+  redis:
+    image: redis:7-alpine
+    profiles: ["cache"]
+    ports:
+      - "6379:6379"
+
+  # Optional: start with `docker compose --profile graph up -d`
+  # When omitted, PostgreSQL stores the canonical knowledge graph.
+  neo4j:
+    image: neo4j:5.26-community
+    profiles: ["graph"]
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-synapse_local}
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+
+volumes:
+  pgdata:

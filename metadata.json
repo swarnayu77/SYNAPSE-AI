@@ -1,0 +1,6 @@
+{
+  "name": "Synapse AI",
+  "description": "Research workspace where students upload papers, compare conflicting findings side by side, explore evidence-backed knowledge graphs, and open the exact passage behind every citation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

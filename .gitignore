@@ -2,6 +2,10 @@ node_modules/
 build/
 dist/
 coverage/
+.data/
+.venv/
+__pycache__/
+*.pyc
 .DS_Store
 *.log
 .env*

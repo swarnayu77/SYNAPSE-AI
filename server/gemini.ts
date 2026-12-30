@@ -15,7 +15,7 @@ export function isGeminiConfigured(): boolean {
 export function getGeminiClient(): GoogleGenAI {
   const apiKey = backendConfig.geminiApiKey;
   if (!apiKey) {
-    throw new Error('GEMINI_API_KEY is not configured. Add it in Settings > Secrets to enable live Gemini synthesis.');
+    throw new Error('GEMINI_API_KEY is not configured. Set it in your environment (.env) to enable live Gemini synthesis.');
   }
   if (!cachedClient) {
     cachedClient = new GoogleGenAI({

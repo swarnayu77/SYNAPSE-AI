@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/banner.jpg" alt="Synapse AI — Upload papers. Compare claims. Verify every citation." width="100%" />
+</p>
+
 # Synapse AI
 
 A research workspace for uploading papers, comparing conflicting claims side by side, mapping concepts in a knowledge graph, and opening the exact passage behind every citation.
@@ -78,6 +82,7 @@ src/                     React workspace (pages, components, store, IndexedDB)
 server/                  Express modules (config, sqlite store, ingest, retrieval, gemini, auth)
 server.ts                Express + Vite server entry point
 backend/                 Companion FastAPI backend + pgvector SQL migration + eval script
+docs/banner.jpg          README hero banner
 docs/ARCHITECTURE.md     Architecture and deployment notes
 docker-compose.yml       Optional Postgres/pgvector, Redis, and Neo4j profiles
 vercel.json              Routing rules for /, /app/*, and /api/*

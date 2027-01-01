@@ -14,6 +14,15 @@
     window.__entranceFailsafe = setTimeout(function () {
       document.documentElement.classList.remove("entrance-active");
     }, 3200);
+    // Restore theme preference
+    (function() {
+      try {
+        var t = localStorage.getItem("synapse_theme");
+        if (t === "dark" || (!t && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+          document.documentElement.classList.add("dark");
+        }
+      } catch (e) {}
+    })();
   </script>
   <style>
     :root {
@@ -34,6 +43,13 @@
       --cards-offset: clamp(14px, 9.4vh, 92px);
     }
 
+    html.dark {
+      --paper: #111112;
+      --ink: #ececeb;
+      --copy: #b8b8b5;
+      --glass-line: rgba(255,255,255,.16);
+    }
+
     * { box-sizing: border-box; }
 
     html, body {
@@ -50,9 +66,46 @@
       font-optical-sizing: auto;
       -webkit-font-smoothing: antialiased;
       text-rendering: geometricPrecision;
+      transition: background-color .2s ease, color .2s ease;
     }
 
     button, a { font: inherit; }
+
+    .theme-toggle {
+      position: absolute;
+      top: 24px;
+      right: 32px;
+      z-index: 10;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-line);
+      background: rgba(255,255,255,.15);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      transition: background .16s ease, transform .16s ease;
+    }
+
+    html.dark .theme-toggle {
+      background: rgba(255,255,255,.08);
+    }
+
+    .theme-toggle:hover {
+      background: rgba(255,255,255,.28);
+      transform: translateY(-1px);
+    }
+
+    .theme-toggle:focus-visible {
+      outline: 2px solid #ad314d;
+      outline-offset: 2px;
+    }
 
     .stage {
       position: relative;
@@ -65,7 +118,14 @@
       background:
         linear-gradient(rgba(236,236,234,.10), rgba(236,236,234,.10)),
         url("https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/5c3ec08f-2dbf-4c0a-8588-f6106a789443.webp") center / cover no-repeat,
-        #ececeb;
+        var(--paper);
+    }
+
+    html.dark .stage {
+      background:
+        linear-gradient(rgba(17,17,18,.82), rgba(17,17,18,.82)),
+        url("https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/5c3ec08f-2dbf-4c0a-8588-f6106a789443.webp") center / cover no-repeat,
+        var(--paper);
     }
 
     .stage-motion {
@@ -76,6 +136,11 @@
       height: 100%;
       object-fit: cover;
       pointer-events: none;
+      opacity: .85;
+    }
+
+    html.dark .stage-motion {
+      opacity: .35;
     }
 
     .stage-motion--narrow { display: none; }
@@ -116,7 +181,7 @@
     .headline {
       margin: 0;
       max-width: 100%;
-      color: #202020;
+      color: var(--ink);
       font-size: clamp(24px, min(3.1vw, 5.9vh), 47px);
       font-weight: 400;
       letter-spacing: .015em;
@@ -907,6 +972,11 @@
   </svg>
 
   <main class="stage">
+    <button class="theme-toggle" type="button" id="themeToggleBtn" aria-label="Toggle theme">
+      <span id="themeToggleIcon">🌙</span>
+      <span id="themeToggleText">Dark</span>
+    </button>
+
     <video class="stage-motion stage-motion--wide" autoplay muted loop playsinline preload="auto" aria-hidden="true"
       poster="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/5c3ec08f-2dbf-4c0a-8588-f6106a789443.webp"
       src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260826_125226_45cb4f38-aa7e-47e1-885d-ae0b69745369.mp4"></video>
@@ -1452,6 +1522,28 @@
           }
         });
       });
+
+      // Theme toggle controller
+      var toggleBtn = document.getElementById("themeToggleBtn");
+      var iconEl = document.getElementById("themeToggleIcon");
+      var textEl = document.getElementById("themeToggleText");
+
+      function updateToggleUI() {
+        var isDark = document.documentElement.classList.contains("dark");
+        if (iconEl) iconEl.textContent = isDark ? "☀️" : "🌙";
+        if (textEl) textEl.textContent = isDark ? "Light" : "Dark";
+      }
+      updateToggleUI();
+
+      if (toggleBtn) {
+        toggleBtn.addEventListener("click", function () {
+          var isDark = document.documentElement.classList.toggle("dark");
+          try {
+            localStorage.setItem("synapse_theme", isDark ? "dark" : "light");
+          } catch (e) {}
+          updateToggleUI();
+        });
+      }
     })();
   </script>
 </body>

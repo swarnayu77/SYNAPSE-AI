@@ -528,6 +528,73 @@ async function startServer() {
     });
   });
 
+  app.post('/api/auth/firebase', (req, res) => {
+    try {
+      const { uid, email, name, next } = req.body || {};
+      if (!uid || !email) {
+        res.status(400).json({ error: 'Invalid Firebase user payload.' });
+        return;
+      }
+      const db = getDb();
+      const normEmail = email.trim().toLowerCase();
+      let user = db.users.find((u) => u.id === uid || u.email === normEmail);
+      let workspace = null;
+      const now = new Date().toISOString();
+
+      if (!user) {
+        const workspaceId = `ws_fb_${crypto.randomUUID().slice(0, 10)}`;
+        user = {
+          id: uid,
+          email: normEmail,
+          name: name || normEmail.split('@')[0],
+          passwordHash: '',
+          passwordSalt: '',
+          workspaceId,
+          isGuest: false,
+          createdAt: now,
+        };
+        workspace = {
+          id: workspaceId,
+          name: `${(name || normEmail.split('@')[0]).split(' ')[0]}'s Research Workspace`,
+          ownerId: uid,
+          sourceVersion: 1,
+          settings: { ...DEFAULT_SETTINGS },
+          createdAt: now,
+        };
+        db.users.push(user);
+        db.workspaces.push(workspace);
+        saveDb();
+      } else {
+        workspace = db.workspaces.find((w) => w.id === user!.workspaceId);
+        if (!workspace) {
+          const workspaceId = `ws_fb_${crypto.randomUUID().slice(0, 10)}`;
+          workspace = {
+            id: workspaceId,
+            name: `${user!.name.split(' ')[0]}'s Research Workspace`,
+            ownerId: user!.id,
+            sourceVersion: 1,
+            settings: { ...DEFAULT_SETTINGS },
+            createdAt: now,
+          };
+          user!.workspaceId = workspaceId;
+          db.workspaces.push(workspace);
+          saveDb();
+        }
+      }
+
+      const token = signSessionToken(user!);
+      setSessionCookie(res, token);
+      res.json({
+        token,
+        user: { id: user!.id, email: user!.email, name: user!.name, workspaceId: user!.workspaceId },
+        workspace: { id: workspace!.id, name: workspace!.name, settings: workspace!.settings },
+        next: sanitizeNextPath(next),
+      });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Firebase auth sync failed.' });
+    }
+  });
+
   app.post('/api/auth/guest', (req, res) => {
     const { next } = req.body || {};
     const { user, workspace } = createGuestUserAndWorkspace();

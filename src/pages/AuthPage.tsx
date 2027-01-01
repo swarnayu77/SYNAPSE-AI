@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Loader2, ShieldCheck } from 'lucide-react';
+import { auth, googleProvider, signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword } from '../lib/firebaseClient';
 import { apiFetch, sanitizeInternalNext } from '../lib/api';
 import type { UserProfile, WorkspaceInfo } from '../lib/types';
 import { useAppStore } from '../store/useAppStore';
@@ -21,6 +22,7 @@ export function AuthPage({ mode }: AuthPageProps) {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [startingGuest, setStartingGuest] = useState(false);
+  const [googleSubmitting, setGoogleSubmitting] = useState(false);
 
   const handleGuestContinue = async () => {
     setError(null);
@@ -60,25 +62,74 @@ export function AuthPage({ mode }: AuthPageProps) {
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleGoogleSignIn = async () => {
     setError(null);
-    setSubmitting(true);
+    setGoogleSubmitting(true);
     try {
-      const endpoint = mode === 'signup' ? '/api/auth/register' : '/api/auth/login';
-      const body =
-        mode === 'signup'
-          ? { name, email, password, next: nextPath }
-          : { email, password, next: nextPath };
+      const result = await signInWithPopup(auth, googleProvider);
+      const fbUser = result.user;
+      const tokenResult = await fbUser.getIdTokenResult();
 
       const data = await apiFetch<{
         token: string;
         user: UserProfile;
         workspace: WorkspaceInfo;
         next: string;
-      }>(endpoint, {
+      }>('/api/auth/firebase', {
         method: 'POST',
-        body: JSON.stringify(body),
+        body: JSON.stringify({
+          uid: fbUser.uid,
+          email: fbUser.email,
+          name: fbUser.displayName || fbUser.email?.split('@')[0],
+          idToken: tokenResult.token,
+          next: nextPath,
+        }),
+      });
+
+      setSession({
+        token: data.token,
+        user: data.user,
+        workspace: data.workspace,
+      });
+
+      navigate(sanitizeInternalNext(data.next || nextPath), { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Google authentication failed.');
+    } finally {
+      setGoogleSubmitting(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      let fbUser;
+      if (mode === 'signup') {
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        fbUser = cred.user;
+      } else {
+        const cred = await signInWithEmailAndPassword(auth, email, password);
+        fbUser = cred.user;
+      }
+
+      const tokenResult = await fbUser.getIdTokenResult();
+
+      const data = await apiFetch<{
+        token: string;
+        user: UserProfile;
+        workspace: WorkspaceInfo;
+        next: string;
+      }>('/api/auth/firebase', {
+        method: 'POST',
+        body: JSON.stringify({
+          uid: fbUser.uid,
+          email: fbUser.email,
+          name: mode === 'signup' ? name : (fbUser.displayName || email.split('@')[0]),
+          idToken: tokenResult.token,
+          next: nextPath,
+        }),
       });
 
       setSession({
@@ -113,7 +164,7 @@ export function AuthPage({ mode }: AuthPageProps) {
           <p className="mt-1.5 text-sm text-[#4a4a4a] dark:text-[#a8a8a4]">
             {nextPath !== '/'
               ? `Continue directly to ${nextPath}.`
-              : 'Upload papers, ask cited questions, and compare findings with zero setup.'}
+              : 'Upload papers, ask cited questions, and compare findings with Firebase Auth.'}
           </p>
         </div>
 
@@ -122,7 +173,7 @@ export function AuthPage({ mode }: AuthPageProps) {
           <div className="space-y-2.5">
             <button
               type="button"
-              disabled={startingGuest || submitting}
+              disabled={startingGuest || submitting || googleSubmitting}
               onClick={handleGuestContinue}
               className="w-full h-11 inline-flex items-center justify-center gap-2 rounded-lg text-sm font-medium bg-[#ad314d] text-white hover:bg-[#8f263e] transition-colors disabled:opacity-50 cursor-pointer"
             >
@@ -135,14 +186,24 @@ export function AuthPage({ mode }: AuthPageProps) {
             </button>
             <p className="flex items-center justify-center gap-1.5 text-[11.5px] text-[#686866] dark:text-[#8b8b87]">
               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-              <span>Private isolated guest session · Local SQLite + IndexedDB storage</span>
+              <span>Private isolated guest session · Local JSON + IndexedDB storage</span>
             </p>
           </div>
+
+          <button
+            type="button"
+            disabled={startingGuest || submitting || googleSubmitting}
+            onClick={handleGoogleSignIn}
+            className="w-full h-10 inline-flex items-center justify-center gap-2 rounded-lg text-sm font-medium border border-black/15 dark:border-white/15 bg-white dark:bg-[#222225] text-[#222222] dark:text-[#ececeb] hover:bg-black/5 dark:hover:bg-white/5 transition-colors disabled:opacity-50 cursor-pointer"
+          >
+            {googleSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
+            <span>Sign in with Google</span>
+          </button>
 
           <div className="relative flex items-center py-0.5">
             <div className="flex-1 border-t border-black/10 dark:border-white/10" />
             <span className="px-3 text-[11px] text-[#686866] dark:text-[#8b8b87]">
-              or {mode === 'signup' ? 'create an account' : 'sign in with email'}
+              or {mode === 'signup' ? 'create with email' : 'sign in with email'}
             </span>
             <div className="flex-1 border-t border-black/10 dark:border-white/10" />
           </div>
@@ -207,7 +268,7 @@ export function AuthPage({ mode }: AuthPageProps) {
 
             <button
               type="submit"
-              disabled={submitting || startingGuest}
+              disabled={submitting || startingGuest || googleSubmitting}
               className="w-full h-10 inline-flex items-center justify-center gap-2 rounded-lg text-sm font-medium bg-[#222222] text-white dark:bg-[#ececeb] dark:text-[#111112] hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer"
             >
               {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
